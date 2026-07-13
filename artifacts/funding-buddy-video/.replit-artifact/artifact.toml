@@ -1,0 +1,31 @@
+kind = "video"
+previewPath = "/funding-buddy-video/"
+title = "Funding Buddy — Launch Film"
+version = "1.0.0"
+id = "artifacts/funding-buddy-video"
+router = "path"
+
+[[integratedSkills]]
+name = "video-js"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/funding-buddy-video/" ]
+localPort = 21860
+
+[services.development]
+run = "pnpm --filter @workspace/funding-buddy-video run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/funding-buddy-video", "run", "build" ]
+publicDir = "artifacts/funding-buddy-video/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "21860"
+BASE_PATH = "/funding-buddy-video/"

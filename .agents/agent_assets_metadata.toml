@@ -1,0 +1,14 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "UUvTDETXlEftjbxj_sJw5"
+uri = "file://artifacts/funding-buddy-video/public/bg-particles.png"
+type = "image"
+title = "Abstract tech blue teal particles"
+
+[[generated]]
+id = "Kyry4fPUg8D20fKqTdm9a"
+uri = "file://artifacts/funding-buddy-video/public/bg-waves.png"
+type = "image"
+title = "Abstract data workflow waves"

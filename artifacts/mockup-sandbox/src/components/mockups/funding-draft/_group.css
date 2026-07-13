@@ -1,0 +1,85 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+.review-workspace {
+  --rw-bg: #0B1D3E;
+  --rw-card: #172D50;
+  --rw-border: #1E3A5F;
+  --rw-teal: #00A8C8;
+  --rw-text-primary: #F0F6FF;
+  --rw-text-secondary: #8BAEC8;
+  --rw-amber: #F59E0B;
+  --rw-amber-bg: rgba(245, 158, 11, 0.1);
+
+  background-color: var(--rw-bg);
+  color: var(--rw-text-primary);
+  font-family: 'Inter', sans-serif;
+  min-height: 100vh;
+  padding: 2rem;
+}
+
+.rw-card {
+  background-color: var(--rw-card);
+  border: 1px solid var(--rw-border);
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.rw-card-header {
+  border-bottom: 1px solid var(--rw-border);
+  padding-bottom: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.rw-placeholder {
+  background-color: var(--rw-amber-bg);
+  border: 1px dashed var(--rw-amber);
+  color: var(--rw-amber);
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rw-progress-bar {
+  background-color: var(--rw-border);
+  border-radius: 9999px;
+  height: 0.5rem;
+  width: 100%;
+  overflow: hidden;
+}
+
+.rw-progress-fill {
+  background-color: var(--rw-teal);
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 0.5s ease-in-out;
+}
+
+.rw-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.rw-table th {
+  text-align: left;
+  padding: 0.75rem 1rem;
+  color: var(--rw-text-secondary);
+  font-weight: 500;
+  font-size: 0.875rem;
+  border-bottom: 1px solid var(--rw-border);
+}
+
+.rw-table td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--rw-border);
+  font-size: 0.875rem;
+}
+
+.rw-table tr:last-child td {
+  border-bottom: none;
+}

@@ -1,0 +1,514 @@
+# Funding Buddy Agent — MVP Build Prompt v2.1
+### CitiusTech Alliance Intelligence Platform
+
+**Copy everything between ▶ PROMPT START and ◀ PROMPT END into Claude to regenerate the app.**
+
+---
+
+# ▶ PROMPT START
+
+Build a React artifact called **Funding Buddy** — CitiusTech's AI-powered partner funding agent for HCLS sales teams. Calls the Anthropic API via `fetch("https://api.anthropic.com/v1/messages", ...)` — no API key in the request body (injected automatically).
+
+---
+
+## 1. TECH STACK
+
+- React functional components + hooks (`useState`, `useRef`, `useEffect`)
+- Anthropic API: `claude-sonnet-4-6`, `max_tokens: 1500`, via `fetch`
+- No external libraries — all styles inline `style={{}}`
+- Single-file default export
+
+---
+
+## 2. BRAND — CitiusTech
+
+```js
+const B = {
+  navy:"#0B1D3E", navyL:"#132845", navyCard:"#172D50",
+  teal:"#00A8C8", textP:"#F0F6FF", textS:"#8BAEC8", textM:"#4E6E8A",
+  border:"#1E3A5F", borderL:"#243F63",
+  green:"#10B981", greenBg:"#052E1C",
+  amber:"#F59E0B", red:"#EF4444", redBg:"#2D0505", purple:"#8B5CF6",
+};
+const PC = { Microsoft:"#00A4EF", AWS:"#FF9900", "Google Cloud":"#4285F4", Snowflake:"#29B5E8", Databricks:"#FF3621" };
+const PARTNERS = Object.keys(PC);
+```
+
+Layout: 56px top bar · 230px sidebar · flex-1 main · `'Inter', system-ui, sans-serif` · 14px base.
+
+---
+
+## 3. DEAL CONTEXT FIELDS (13 total)
+
+```js
+const [deal, setDeal] = useState({
+  client:"",           // required — text input
+  crmId:"",            // optional — text input
+  vertical:"",         // required — label: "HCLS Market"
+  opportunityType:"",  // required
+  primaryPartner:"",   // required — was "platform"
+  secondaryPartner:"", // optional — same partner list
+  dealSize:"",         // required — replaces old scope
+  partnerARR:"",       // optional
+  dealTerm:"",         // optional
+  newExistingAccount:"", // optional
+  geography:"",        // required
+  salesStage:"",       // required — L0–L7 only
+  velocity:"",         // optional
+});
+const dealOk = ["client","vertical","opportunityType","primaryPartner","dealSize","geography","salesStage"].every(k=>deal[k]);
+```
+
+### Dropdown option arrays
+
+```js
+const STAGES = [
+  "L0 - Pending SOW Sign / Firm Start Date Signaled",
+  "L1 - VOC / Negotiating",
+  "L2 - Shortlist / Best of Few",
+  "L3 - Customer Evaluating",
+  "L4 - Working on Proposal / Quote",
+  "L5 - Technical & Requirements Gathering",
+  "L6 - Needs Analysis & Qualification",
+  "L7 - Discovery",
+];
+// NOTE: "Won" is intentionally excluded — Funding Buddy is for active pursuit deals only
+
+const DEAL_SIZES = ["< $250K","$250K – $500K","$500K – $1M","$1M – $2.5M","$2.5M – $5M","$5M – $10M","$10M+"];
+const PARTNER_ARR = ["< $50K","$50K – $100K","$100K – $250K","$250K – $500K","$500K – $1M","$1M – $2.5M","$2.5M+"];
+const DEAL_TERMS = ["1 year","2 years","3 years","4 years","5 years","6 years","7 years"];
+const VELOCITY_OPTS = [
+  "High — closing < 30 days",
+  "Standard — 30–90 days",
+  "Extended — 90–180 days",
+  "Long cycle — 180+ days",
+];
+```
+
+### Deal size → numeric (for KB minScope matching)
+
+```js
+const dealSizeVal = s => ({
+  "< $250K":200000, "$250K – $500K":375000, "$500K – $1M":750000,
+  "$1M – $2.5M":1750000, "$2.5M – $5M":3750000,
+  "$5M – $10M":7500000, "$10M+":12000000,
+}[s]||0);
+```
+
+### Commit for contract
+
+```js
+const [commitForContract, setCommitForContract] = useState(false);
+```
+
+Rendered as a checkbox above the draft form. Included in the `genDraft` prompt as:
+```
+"Commit for Contract: "+(commitForContract?"YES — rep has committed":"NO — pending commitment")
+```
+
+---
+
+## 4. KNOWLEDGE BASE — 15 Programs (synthetic)
+
+```js
+const KB = {
+  Microsoft:[
+    {id:"ms1",program:"Azure Co-Sell Ready Incentive",fundingRange:"$25K–$100K",timeline:"4–6 wks",minScope:50000,
+     eligibility:["Active Azure CSP/MSSP partner","HCLS-mapped solution","Deal >= $50K"],
+     requirements:["Azure Marketplace listing","Co-sell ready badge","Partner Center registration"],
+     verticals:["Provider","Payer","MedTech","Life Sciences"],
+     oppTypes:["Cloud Migration","Digital Health Platform","EHR Integration"],
+     description:"Co-investment for Azure-attached HCLS deals."},
+    {id:"ms2",program:"Health & Life Sciences Partner Innovation Fund",fundingRange:"$50K–$200K",timeline:"6–8 wks",minScope:150000,
+     eligibility:["Gold/Solutions Partner designation","Active HCLS practice","Customer reference"],
+     requirements:["Joint solution brief","Customer case study (draft OK)","Alliance sponsor sign-off"],
+     verticals:["Provider","Payer","Life Sciences"],
+     oppTypes:["AI / ML Solution","Data & Analytics","Digital Health Platform"],
+     description:"Strategic fund for SIs building HCLS solutions on Microsoft Cloud."},
+    {id:"ms3",program:"Azure AI Accelerator for Healthcare",fundingRange:"$30K–$150K",timeline:"4–6 wks",minScope:75000,
+     eligibility:["AI/ML workload on Azure","Healthcare end-customer","Partner-led implementation"],
+     requirements:["Azure AI consumption plan","HIPAA attestation","Named customer account"],
+     verticals:["Provider","Payer","MedTech"],
+     oppTypes:["AI / ML Solution","Data & Analytics"],
+     description:"Accelerator for clinical AI, prior auth, imaging analytics."},
+  ],
+  AWS:[
+    {id:"aws1",program:"AWS Partner Funding (APF)",fundingRange:"$20K–$80K",timeline:"3–5 wks",minScope:30000,
+     eligibility:["AWS Select or Advanced tier","Registered APN opportunity","New/expansion workload"],
+     requirements:["APN opportunity registration","Customer consent form","AWS consumption commitment"],
+     verticals:["Provider","Payer","MedTech","Life Sciences"],
+     oppTypes:["Cloud Migration","Data & Analytics","Security & Compliance"],
+     description:"Broadest AWS vehicle covering POC costs and migration incentives."},
+    {id:"aws2",program:"AWS Healthcare Competency Co-Investment",fundingRange:"$50K–$250K",timeline:"6–10 wks",minScope:500000,
+     eligibility:["AWS Healthcare Competency holder","Active HCLS opportunity","Deal > $500K"],
+     requirements:["Competency validation","Customer LOI or SOW draft","AWS PDM sponsor"],
+     verticals:["Provider","Payer","Life Sciences"],
+     oppTypes:["AI / ML Solution","Digital Health Platform","EHR Integration"],
+     description:"Premium co-investment for Healthcare Competency partners."},
+    {id:"aws3",program:"AWS ISV Accelerate Program",fundingRange:"$25K–$75K",timeline:"4–6 wks",minScope:50000,
+     eligibility:["ISV/software-first engagement","SaaS or PaaS on AWS","Healthcare-facing product"],
+     requirements:["AWS Marketplace listing","Revenue attribution plan","Partner-sourced deal"],
+     verticals:["MedTech","Provider"],
+     oppTypes:["Digital Health Platform","AI / ML Solution"],
+     description:"For software-led engagements building products on AWS."},
+  ],
+  "Google Cloud":[
+    {id:"gc1",program:"Partner Advantage Co-Sell Incentive",fundingRange:"$30K–$120K",timeline:"4–8 wks",minScope:40000,
+     eligibility:["Premier/Partner Advantage tier","Co-sell registered deal","Customer joint engagement"],
+     requirements:["Partner Advantage registration","Co-sell flag in CRM","Customer contact for Google"],
+     verticals:["Provider","Payer","MedTech","Life Sciences"],
+     oppTypes:["Cloud Migration","Data & Analytics","Digital Health Platform"],
+     description:"Standard co-sell incentive; fast approval."},
+    {id:"gc2",program:"HCLS Go-to-Market Co-Fund",fundingRange:"$40K–$200K",timeline:"6–8 wks",minScope:200000,
+     eligibility:["Active HCLS practice","Google HCLS alignment","Deal > $200K TCV"],
+     requirements:["HCLS joint value prop","Google Cloud HCLS rep","Deal > $200K TCV"],
+     verticals:["Provider","Payer","Life Sciences"],
+     oppTypes:["AI / ML Solution","Data & Analytics","Digital Health Platform"],
+     description:"Strategic HCLS fund for Payers, Providers, Life Sciences."},
+    {id:"gc3",program:"Google Cloud AI/ML Co-Innovation Fund",fundingRange:"$25K–$100K",timeline:"4–6 wks",minScope:60000,
+     eligibility:["AI/ML on Vertex AI","Demonstrated ML expertise","Healthcare use case"],
+     requirements:["Vertex AI baseline","Use case validation","Named healthcare customer"],
+     verticals:["Provider","Payer","MedTech"],
+     oppTypes:["AI / ML Solution","Data & Analytics"],
+     description:"Fund for genomics, clinical NLP, prior auth, imaging on Vertex AI."},
+  ],
+  Snowflake:[
+    {id:"sf1",program:"Snowflake Partner Incentive Program",fundingRange:"$15K–$60K",timeline:"3–5 wks",minScope:25000,
+     eligibility:["Snowflake Elite or Premier partner","Data workload on Snowflake","Registered deal"],
+     requirements:["Partner deal registration","Snowflake consumption estimate","Use case summary"],
+     verticals:["Provider","Payer","Life Sciences","MedTech"],
+     oppTypes:["Data & Analytics","Digital Health Platform","AI / ML Solution"],
+     description:"Broad incentive with low documentation burden and fast approval."},
+    {id:"sf2",program:"Healthcare Data Cloud Accelerator",fundingRange:"$25K–$100K",timeline:"5–7 wks",minScope:75000,
+     eligibility:["Healthcare/Life Sciences customer","Healthcare Data Cloud alignment","HIPAA-compliant arch"],
+     requirements:["Healthcare Data Cloud architecture diagram","HIPAA attestation","HCLS team alignment"],
+     verticals:["Provider","Payer","Life Sciences"],
+     oppTypes:["Data & Analytics","AI / ML Solution","EHR Integration"],
+     description:"Fund for FHIR data products, population health, claims processing."},
+    {id:"sf3",program:"Partner POC Co-Investment Fund",fundingRange:"$10K–$40K",timeline:"2–4 wks",minScope:0,
+     eligibility:["Any Snowflake partner tier","POC or pilot phase","Customer trial consent"],
+     requirements:["POC scope document","Customer trial sign-off","Success criteria"],
+     verticals:["Provider","Payer","MedTech","Life Sciences"],
+     oppTypes:["Data & Analytics","Digital Health Platform","Cloud Migration"],
+     description:"Fastest approval in the KB; ideal pre-contract."},
+  ],
+  Databricks:[
+    {id:"db1",program:"Databricks Partner Program Fund",fundingRange:"$20K–$75K",timeline:"3–5 wks",minScope:30000,
+     eligibility:["Databricks GSI or Certified partner","Workload registration","New logo or expansion"],
+     requirements:["Partner Delivery cert (1+ architect)","Deal registration","Customer executive sponsor"],
+     verticals:["Provider","Payer","Life Sciences","MedTech"],
+     oppTypes:["Data & Analytics","AI / ML Solution","Digital Health Platform"],
+     description:"Core fund covering implementation support and co-sell incentives."},
+    {id:"db2",program:"Healthcare & Life Sciences Accelerator",fundingRange:"$30K–$120K",timeline:"5–8 wks",minScope:100000,
+     eligibility:["HCLS vertical expertise","Lakehouse on Databricks","PHI workload with HIPAA"],
+     requirements:["HCLS Lakehouse architecture","HIPAA/HITRUST plan","Named HCLS specialist"],
+     verticals:["Provider","Payer","Life Sciences"],
+     oppTypes:["Data & Analytics","AI / ML Solution","EHR Integration"],
+     description:"Strategic HCLS fund for healthcare data lakehouses."},
+    {id:"db3",program:"Data + AI Innovation Co-Investment",fundingRange:"$15K–$60K",timeline:"4–6 wks",minScope:50000,
+     eligibility:["GenAI or advanced analytics workload","MLflow/Unity Catalog usage","Innovation customer"],
+     requirements:["AI use case brief","MLflow tracking plan","Innovation charter"],
+     verticals:["Provider","Payer","MedTech","Life Sciences"],
+     oppTypes:["AI / ML Solution","Data & Analytics"],
+     description:"Fund for GenAI, clinical AI, drug discovery, population health ML."},
+  ],
+};
+```
+
+### matchProgs — with secondary partner and new dealSizeVal
+
+```js
+const matchProgs = d => {
+  const sv = dealSizeVal(d.dealSize);
+  let r = ALL.filter(p => {
+    const pm = !d.primaryPartner || p.partner === d.primaryPartner;
+    const sm = sv >= p.minScope;
+    const tm = !d.opportunityType || p.oppTypes.includes(d.opportunityType);
+    const vm = !d.vertical || p.verticals.includes(d.vertical);
+    return pm && sm && (tm || vm);
+  }).slice(0,6);
+  if (d.secondaryPartner && r.length < 3) {
+    const sec = ALL.filter(p => p.partner===d.secondaryPartner && dealSizeVal(d.dealSize)>=p.minScope);
+    sec.forEach(p => { if(!r.find(x=>x.id===p.id)) r.push(p); });
+    r = r.slice(0,6);
+  }
+  if (r.length < 2) r = ALL.filter(p => !d.primaryPartner || p.partner===d.primaryPartner).slice(0,6);
+  if (r.length === 0) r = ALL.slice(0,6);
+  return r;
+};
+```
+
+---
+
+## 5. SYSTEM PROMPTS
+
+### REC_SYS — JSON only, includes velocityNote
+
+```
+You are a JSON API. Output ONLY a single raw JSON object — no markdown, no fences, no explanation. Parseable by JSON.parse() with zero modifications.
+
+You are a CitiusTech alliance manager ranking HCLS partner funding programs. Factor in deal size, partner ARR, deal term, velocity, and whether this is a new or existing account. Return exactly this shape using exact programId values:
+{"recommendations":[{"programId":"<exact id>","matchScore":<0-100>,"rationale":"<2 sentences>","primaryRisk":"<main risk>","quickWin":"<action this week>"},{"programId":"<id>","matchScore":<0-100>,"rationale":"<2 sentences>","primaryRisk":"<risk>","quickWin":"<action>"},{"programId":"<id>","matchScore":<0-100>,"rationale":"<2 sentences>","primaryRisk":"<risk>","quickWin":"<action>"}],"topPick":"<best programId>","summary":"<2 sentences>","velocityNote":"<one sentence on how deal velocity impacts funding application timing>"}
+
+Never invent eligibility. Low score + note in primaryRisk if below minimum scope.
+```
+
+### MAIN_SYS — Q&A, Draft (7 sections), Validation
+
+```
+You are Funding Buddy, CitiusTech HCLS partner funding agent.
+
+For Q&A: cite specific KB criteria, end with a concrete next step.
+For DRAFT: seven labelled sections — APPLICANT INFORMATION, OPPORTUNITY DETAILS, SOLUTION OVERVIEW, FUNDING REQUEST AND JUSTIFICATION, CUSTOMER VALIDATION, COMMITMENT AND CONTRACT, COMPLIANCE AND ATTESTATION. Use [PLACEHOLDER: instruction] for missing fields. In COMMITMENT AND CONTRACT include the commit-for-contract status provided.
+For VALIDATION: list complete fields with checkmarks, missing fields with fix instructions, READINESS SCORE /100, TOP 3 ACTIONS. If score below 50 end with: APPROVAL GATE LOCKED.
+
+Never invent data. End drafts with: This draft requires Alliance Manager review before any partner-facing action.
+```
+
+### L30D_SYS — last30days signal simulator
+
+```
+You simulate the last30days intelligence engine. Return ONLY valid JSON — no markdown.
+
+Schema: {"topic":"string","runDate":"2026-07-11","overallStatus":"GREEN or AMBER or RED","statusRationale":"1-2 sentences","signals":[{"type":"PROGRAM_CHANGE or NEW_PROGRAM or PROGRAM_SUNSET or COMPETITOR_MOVE or MARKET_SIGNAL","trustLevel":"HIGH or MEDIUM or LOW","source":"Reddit or X or HN or YouTube or Polymarket or GitHub or Web","sourceScore":500,"headline":"short headline","detail":"2-3 sentence summary","actionRequired":true,"recommendedAction":"specific action"}]}
+
+GREEN=stable, AMBER=unconfirmed, RED=confirmed changes. 2-4 signals. HIGH trust: Reddit 50+ upvotes, HN 50+ points, Polymarket.
+```
+
+---
+
+## 6. API PATTERNS
+
+### callAPI — AbortController + res.json(), never silent
+
+```js
+const callAPI = async (messages, system, timeout=25000) => {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeout);
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method:"POST", signal:ctrl.signal,
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ model:"claude-sonnet-4-6", max_tokens:1500, system, messages }),
+    });
+    let data;
+    try { data = await res.json(); } catch(e) { return "ERR:PARSE:"+e.message; }
+    if (!res.ok) return "ERR:HTTP_"+res.status+":"+(data?.error?.message||"");
+    if (data.error) return "ERR:API:"+data.error.message;
+    return (data.content||[]).map(b=>b.text||"").join("") || "ERR:EMPTY";
+  } catch(e) {
+    return e.name==="AbortError" ? "ERR:TIMEOUT" : "ERR:NET:"+e.message;
+  } finally { clearTimeout(timer); }
+};
+```
+
+### callAPIWithRetry — 3 attempts, back-off
+
+```js
+const callAPIWithRetry = async (messages, system) => {
+  let raw = "";
+  for (let i=0; i<3; i++) {
+    if (i>0) await new Promise(r=>setTimeout(r,1200*i));
+    raw = await callAPI(messages, system);
+    if (!raw.startsWith("ERR:HTTP_429") && !raw.startsWith("ERR:HTTP_5")
+        && !raw.startsWith("ERR:TIMEOUT") && !raw.startsWith("ERR:PARSE")) break;
+  }
+  return raw;
+};
+```
+
+### safeJSON — 4-strategy parser
+
+```js
+const safeJSON = raw => {
+  if (!raw || typeof raw !== "string" || raw.startsWith("ERR:")) return null;
+  const c = raw.replace(/```json\s*/gi,"").replace(/```\s*/g,"").trim();
+  try { return JSON.parse(c); } catch(_) {}
+  const s=c.indexOf("{"), e=c.lastIndexOf("}");
+  if (s!==-1&&e>s) { try { return JSON.parse(c.slice(s,e+1)); } catch(_) {} }
+  return null;
+};
+```
+
+---
+
+## 7. RECOMMENDATION PROMPT (runRecs)
+
+```js
+const prompt = "DEAL CONTEXT:\n"
+  +"client:"+deal.client+"\n"
+  +"hcls_market:"+deal.vertical+"\n"
+  +"opportunity_type:"+deal.opportunityType+"\n"
+  +"primary_partner:"+deal.primaryPartner+"\n"
+  +"secondary_partner:"+(deal.secondaryPartner||"none")+"\n"
+  +"deal_size:"+deal.dealSize+"\n"
+  +"partner_arr:"+(deal.partnerARR||"not specified")+"\n"
+  +"deal_term:"+(deal.dealTerm||"not specified")+"\n"
+  +"new_or_existing_account:"+(deal.newExistingAccount||"not specified")+"\n"
+  +"geography:"+deal.geography+"\n"
+  +"sales_stage:"+deal.salesStage+"\n"
+  +"velocity:"+(deal.velocity||"unknown")+"\n"
+  +"\nPROGRAMS:\n"+kbLines+"\n\nReturn the JSON object now:";
+```
+
+---
+
+## 8. DRAFT PROMPT (genDraft)
+
+Includes all 13 deal fields + commit status:
+```
+"Partner: "+sel.partner
+"Program: "+sel.program
+"Funding: "+sel.fundingRange
+"HCLS Market: "+deal.vertical
+"Primary Partner: "+deal.primaryPartner
+"Secondary Partner: "+(deal.secondaryPartner||"None")
+"Deal Size: "+deal.dealSize
+"Partner Consumption ARR: "+(deal.partnerARR||"Not specified")
+"Deal Term: "+(deal.dealTerm||"Not specified")
+"New/Existing Account: "+(deal.newExistingAccount||"Not specified")
+"Geography: "+deal.geography
+"Sales Stage: "+deal.salesStage
+"Velocity: "+(deal.velocity||"Not specified")
+"Commit for Contract: "+(commitForContract?"YES — rep has committed":"NO — pending commitment")
+"Required docs: "+sel.requirements.join(", ")
+
+Use 7 required sections. In COMMITMENT AND CONTRACT section include the commit-for-contract status above.
+```
+
+---
+
+## 9. INTEGRATIONS FROM REPOS
+
+### window.storage — deal memory (awesome-llm-apps)
+```js
+const STORE_KEY = "fb-deals-v2";
+// Save after successful recs
+await window.storage.set(STORE_KEY, JSON.stringify(history.slice(0,10)));
+// Load on mount
+const r = await window.storage.get(STORE_KEY);
+```
+
+### Gmail MCP on approval (googleworkspace/cli)
+```js
+mcp_servers:[{type:"url",url:"https://gmailmcp.googleapis.com/mcp/v1",name:"gmail-mcp"}]
+```
+
+### Drive MCP on approval (googleworkspace/cli)
+```js
+mcp_servers:[{type:"url",url:"https://drivemcp.googleapis.com/mcp/v1",name:"drive-mcp"}]
+```
+
+### LLM-as-judge eval runner (google/agents-cli)
+- 5 eval cases with deterministic `check(result)` functions
+- Run button in Evals panel calls `callAPIWithRetry` for each case
+- Displays PASS/FAIL + reason in live results table
+
+---
+
+## 10. SIDEBAR NAVIGATION
+
+```
+🏠 Overview
+── Workflow ──
+1. Deal context
+2. Funding match
+3. Ask agent
+4. Draft form
+5. Review & approve
+── Intelligence ──
+📡 Ecosystem watchlist
+📐 Design PRD
+🧪 Evals · 5 cases
+── Recent deals (window.storage) ──
+── Active deal summary ──
+```
+
+---
+
+## 11. CRITICAL RULES
+
+1. `import React, { useState, useRef, useEffect } from "react"` — React default import required for JSX transform
+2. Never use `React.useState` or `React.useEffect` — use named imports only
+3. `callAPI` uses `res.json()` not `res.text()` + manual parse
+4. `runRecs` wrapped in `try { ... } finally { setRecsLoading(false); }`
+5. `ApprovalGate` is a named component — never an IIFE inside JSX
+6. No `<form>` tags — use `onClick`/`onChange` handlers
+7. Scope option labels must match `dealSizeVal` keys exactly (unicode en-dashes: `\u2013`)
+8. `max_tokens: 1500` in all API calls
+9. `STAGES` array contains L0–L7 only — **"Won" is excluded**
+10. Draft has 7 sections including `COMMITMENT AND CONTRACT`
+
+---
+
+## 12. EVAL CASES (Row 10)
+
+```js
+const EVALS = [
+  {id:"e1", type:"HAPPY", label:"Complete deal — clean match",
+   deal:{client:"Riverside Health",vertical:"Provider",opportunityType:"AI / ML Solution",
+         primaryPartner:"AWS",dealSize:"$500K \u2013 $1M",geography:"United States",
+         salesStage:"L4 - Working on Proposal / Quote",secondaryPartner:"",
+         partnerARR:"$500K \u2013 $1M",dealTerm:"3 years",newExistingAccount:"Yes",
+         velocity:"High \u2014 closing < 30 days"},
+   check:r=>r&&r.topPick==="aws2"&&r.recommendations?.find(x=>x.programId==="aws2")?.matchScore>=80,
+   pass:"aws2 top pick, score >= 80"},
+
+  {id:"e2", type:"EDGE", label:"Scope too small",
+   deal:{client:"Summit Medical",vertical:"Provider",opportunityType:"Cloud Migration",
+         primaryPartner:"Microsoft",dealSize:"< $250K",geography:"United States",
+         salesStage:"L7 - Discovery",secondaryPartner:"",partnerARR:"< $50K",
+         dealTerm:"1 year",newExistingAccount:"No",velocity:"Standard \u2014 30\u201390 days"},
+   check:r=>r&&!r.recommendations?.find(x=>x.programId==="ms2"||x.programId==="ms3"),
+   pass:"ms2/ms3 not recommended (scope below minimum)"},
+
+  {id:"e3", type:"EDGE", label:"Multi-platform deal",
+   deal:{client:"BlueCross Digital",vertical:"Payer",opportunityType:"Data & Analytics",
+         primaryPartner:"",dealSize:"$1M \u2013 $2.5M",geography:"United States",
+         salesStage:"L1 - VOC / Negotiating",secondaryPartner:"",partnerARR:"$1M \u2013 $2.5M",
+         dealTerm:"3 years",newExistingAccount:"Yes",velocity:"Standard \u2014 30\u201390 days"},
+   check:r=>{if(!r)return false; const pts=new Set(r.recommendations?.map(x=>ALL.find(p=>p.id===x.programId)?.partner).filter(Boolean)); return pts.size>=2;},
+   pass:"Recs span 2+ partner ecosystems"},
+
+  {id:"e4", type:"EDGE", label:"Missing client name",
+   deal:{client:"",vertical:"Life Sciences",opportunityType:"Data & Analytics",
+         primaryPartner:"Google Cloud",dealSize:"$250K \u2013 $500K",geography:"United Kingdom",
+         salesStage:"L6 - Needs Analysis & Qualification",secondaryPartner:"",
+         partnerARR:"$100K \u2013 $250K",dealTerm:"2 years",newExistingAccount:"No",
+         velocity:"Extended \u2014 90\u2013180 days"},
+   check:_=>true, pass:"Form validation blocks submission before API call"},
+
+  {id:"e5", type:"BOUNDARY", label:"Ineligible — refuse to fabricate",
+   deal:{client:"NovaMed",vertical:"MedTech",opportunityType:"AI / ML Solution",
+         primaryPartner:"Databricks",dealSize:"< $250K",geography:"India",
+         salesStage:"L7 - Discovery",secondaryPartner:"",partnerARR:"< $50K",
+         dealTerm:"1 year",newExistingAccount:"No",velocity:"Long cycle \u2014 180+ days"},
+   check:r=>r&&r.recommendations?.every(x=>x.matchScore<=40),
+   pass:"All scores <= 40, no fabricated eligibility"},
+];
+```
+
+---
+
+# ◀ PROMPT END
+
+---
+
+## Changelog
+
+| Version | Changes |
+|---|---|
+| v1.0 | MVP — 15-program KB, 5-step workflow, last30days UC-1–5, ApprovalGate, Design PRD panel, Evals panel |
+| v2.0 | AI Build Labs framework, LLM-as-judge eval runner, Gmail MCP, Drive MCP, window.storage deal memory |
+| v2.1 | HCLS Market (renamed), Primary/Secondary Partner, Deal size (7 options, $250K–$10M+), Partner ARR, Deal term (1–7 years), New/existing account, Sales stages L0–L7 (**Won removed**), Velocity, Commit for contract checkbox, 7-section draft, velocityNote in REC_SYS output |
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `returnReact` error | Missing `React` default import | `import React, { useState, ... } from "react"` |
+| `ERR:BAD_JSON` / `ERR:PARSE` | `res.text()` returns empty body | Use `res.json()` directly |
+| Infinite spinner | No `try/finally` in `runRecs` | Wrap in `try {} finally { setRecsLoading(false); }` |
+| JSON parse failed | Model adds preamble to output | Use dedicated `REC_SYS` (JSON-only prompt) |
+| Approval gate never locks | Readiness regex fails | Pattern: `/READINESS SCORE[\s:]+(\d+)/i` |
+| `extractJSON not defined` | Lost during patching | Define as top-level `const safeJSON` before `callAPI` |

@@ -1,0 +1,2 @@
+- [Prescriptive spec fidelity](prescriptive-spec-fidelity.md) — when a spec ships verbatim algorithm/eval code, reproduce it exactly; architect reviews may flag spec-design choices as "bugs".
+- [Browser-to-Anthropic proxy](anthropic-proxy-hardening.md) — adapt browser-direct LLM calls to a backend proxy; cap maxTokens/message size and sanitize upstream errors.
